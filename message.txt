@@ -1,0 +1,193 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local c = 28
+local activeRagdolledPlayers = {}
+local uiOffset = 60
+local playerUI = {}
+
+-- 🔊 ID del sonido (cámbialo si quieres otro)
+local SOUND_ID = "rbxassetid://12222005" -- beep ejemplo
+
+local function createCountdownLabel(head)
+    local billboardGui = Instance.new("BillboardGui")
+    billboardGui.Name = "RagdollCountdown"
+    billboardGui.AlwaysOnTop = true
+    billboardGui.Size = UDim2.new(3, 0, 1, 0)
+    billboardGui.StudsOffset = Vector3.new(0, 3, 0)
+    billboardGui.Parent = head
+
+    local label = Instance.new("TextLabel")
+    label.Name = "CountdownLabel"
+    label.Size = UDim2.new(1, 0, 1, 0)
+    label.BackgroundTransparency = 1
+    label.TextScaled = true
+    label.TextColor3 = Color3.fromRGB(255, 0, 0) -- 🔴 rojo neón
+    label.TextStrokeTransparency = 0
+    label.TextStrokeColor3 = Color3.new(0, 0, 0)
+    label.Text = string.format("%.2f", c)
+    label.Parent = billboardGui
+
+    return billboardGui, label
+end
+
+local function removeCountdownLabel(head)
+    local countdown = head:FindFirstChild("RagdollCountdown")
+    if countdown then
+        countdown:Destroy()
+    end
+end
+
+local function updateBottomRightUI(player, endTime)
+    local localPlayer = Players.LocalPlayer
+    if player == localPlayer then return end
+
+    if not playerUI[player] then
+        local screenGui = Instance.new("ScreenGui")
+        screenGui.Name = "RagdollUI"
+        screenGui.Parent = localPlayer:FindFirstChild("PlayerGui") or localPlayer:WaitForChild("PlayerGui")
+
+        local frame = Instance.new("Frame")
+        frame.Size = UDim2.new(0, 200, 0, 50)
+        frame.BackgroundTransparency = 1
+        frame.Parent = screenGui
+
+        -- 🔴 Nombre
+        local nameLabel = Instance.new("TextLabel")
+        nameLabel.Name = "PlayerNameLabel"
+        nameLabel.Size = UDim2.new(1, 0, 0.5, 0)
+        nameLabel.Position = UDim2.new(0, 0, 0, 0)
+        nameLabel.BackgroundTransparency = 1
+        nameLabel.TextScaled = true
+        nameLabel.TextColor3 = Color3.fromRGB(255, 0, 0)
+        nameLabel.TextStrokeTransparency = 0
+        nameLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+        nameLabel.Text = player.Name
+        nameLabel.Parent = frame
+
+        -- ⏱ Número pegado al nombre (3 px)
+        local timerLabel = Instance.new("TextLabel")
+        timerLabel.Name = "TimerLabel"
+        timerLabel.Size = UDim2.new(1, 0, 0.5, 0)
+        timerLabel.Position = UDim2.new(0, 3, 0.5, 0)
+        timerLabel.BackgroundTransparency = 1
+        timerLabel.TextScaled = true
+        timerLabel.TextColor3 = Color3.new(1, 1, 1)
+        timerLabel.TextStrokeTransparency = 0
+        timerLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+        timerLabel.Text = string.format("%.2f", c)
+        timerLabel.Parent = frame
+
+        -- 📋 Acomodar jugadores hacia arriba
+        local index = table.find(activeRagdolledPlayers, player) or #activeRagdolledPlayers
+        local yOffset = (index - 1) * uiOffset
+        frame.Position = UDim2.new(1, -220, 1, -60 - yOffset)
+
+        playerUI[player] = { 
+            screenGui = screenGui, 
+            frame = frame, 
+            timerLabel = timerLabel 
+        }
+    end
+
+    local timerLabel = playerUI[player].timerLabel
+    local renderSteppedConnection
+    renderSteppedConnection = RunService.RenderStepped:Connect(function()
+        local secondsLeft = endTime - tick()
+        if secondsLeft < 0 then
+            removeBottomRightUI(player)
+            renderSteppedConnection:Disconnect()
+        else
+            timerLabel.Text = string.format("%.2f", secondsLeft)
+        end
+    end)
+end
+
+local function removeBottomRightUI(player)
+    if playerUI[player] then
+        playerUI[player].screenGui:Destroy()
+        playerUI[player] = nil
+    end
+end
+
+local function startRagdollCountdown(player, ragdoll)
+    local character = player.Character or player.CharacterAdded:Wait()
+    local head = character:FindFirstChild("Head")
+    if not head then return end
+
+    removeCountdownLabel(head)
+    local _, label = createCountdownLabel(head)
+
+    local endTime = tick() + c
+    local renderSteppedConnection
+    local soundPlaying = false
+    local soundObj
+
+    renderSteppedConnection = RunService.RenderStepped:Connect(function()
+        if not ragdoll.Value then
+            removeCountdownLabel(head)
+            if soundObj then soundObj:Destroy() end
+            renderSteppedConnection:Disconnect()
+            return
+        end
+
+        local secondsLeft = endTime - tick()
+        if secondsLeft < 0 then
+            removeCountdownLabel(head)
+            if soundObj then soundObj:Destroy() end
+            renderSteppedConnection:Disconnect()
+        else
+            label.Text = string.format("%.2f", secondsLeft)
+
+            -- 🔊 empieza sonido desde 6 segundos
+            if secondsLeft <= 6 and not soundPlaying then
+                soundObj = Instance.new("Sound")
+                soundObj.SoundId = SOUND_ID
+                soundObj.Looped = true
+                soundObj.Volume = 1
+                soundObj.Parent = head
+                soundObj:Play()
+                soundPlaying = true
+            end
+        end
+    end)
+
+    if Players.LocalPlayer ~= player then
+        updateBottomRightUI(player, endTime)
+    end
+end
+
+local function onRagdollChanged(player)
+    local tempStats = player:WaitForChild("TempPlayerStatsModule")
+    local ragdoll = tempStats:WaitForChild("Ragdoll")
+
+    ragdoll.Changed:Connect(function()
+        local character = player.Character or player.CharacterAdded:Wait()
+        local head = character:FindFirstChild("Head")
+        if not head then return end
+
+        if ragdoll.Value then
+            table.insert(activeRagdolledPlayers, player) -- primero añadimos
+            startRagdollCountdown(player, ragdoll)      -- luego iniciamos el conteo
+        else
+            removeBottomRightUI(player)
+            table.remove(activeRagdolledPlayers, table.find(activeRagdolledPlayers, player))
+        end
+    end)
+end
+
+Players.PlayerAdded:Connect(function(player)
+    player.CharacterAdded:Connect(function()
+        onRagdollChanged(player)
+    end)
+end)
+
+for _, player in ipairs(Players:GetPlayers()) do
+    if player.Character then
+        onRagdollChanged(player)
+    else
+        player.CharacterAdded:Connect(function()
+            onRagdollChanged(player)
+        end)
+    end
+end
