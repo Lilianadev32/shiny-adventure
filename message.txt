@@ -6,14 +6,12 @@ local activeRagdolledPlayers = {}
 local uiOffset = 60
 local playerUI = {}
 
-
-
 local function createCountdownLabel(head)
     local billboardGui = Instance.new("BillboardGui")
     billboardGui.Name = "RagdollCountdown"
     billboardGui.AlwaysOnTop = true
     billboardGui.Size = UDim2.new(3, 0, 1, 0)
-    billboardGui.StudsOffset = Vector3.new(0, 3, 0)
+    billboardGui.StudsOffset = Vector3.new(0, 6, 0)
     billboardGui.Parent = head
 
     local label = Instance.new("TextLabel")
@@ -21,7 +19,8 @@ local function createCountdownLabel(head)
     label.Size = UDim2.new(1, 0, 1, 0)
     label.BackgroundTransparency = 1
     label.TextScaled = true
-    label.TextColor3 = Color3.fromRGB(255, 0, 0) -- 🔴 rojo neón
+    label.Font = Enum.Font.GothamBlack
+    label.TextColor3 = Color3.fromRGB(255, 0, 0)
     label.TextStrokeTransparency = 0
     label.TextStrokeColor3 = Color3.new(0, 0, 0)
     label.Text = string.format("%.2f", c)
@@ -51,41 +50,40 @@ local function updateBottomRightUI(player, endTime)
         frame.BackgroundTransparency = 1
         frame.Parent = screenGui
 
-        -- 🔴 Nombre
         local nameLabel = Instance.new("TextLabel")
         nameLabel.Name = "PlayerNameLabel"
         nameLabel.Size = UDim2.new(1, 0, 0.5, 0)
         nameLabel.Position = UDim2.new(0, 0, 0, 0)
         nameLabel.BackgroundTransparency = 1
         nameLabel.TextScaled = true
+        nameLabel.Font = Enum.Font.GothamBlack
         nameLabel.TextColor3 = Color3.fromRGB(255, 0, 0)
         nameLabel.TextStrokeTransparency = 0
         nameLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
         nameLabel.Text = player.Name
         nameLabel.Parent = frame
 
-        -- ⏱ Número pegado al nombre (3 px)
         local timerLabel = Instance.new("TextLabel")
         timerLabel.Name = "TimerLabel"
         timerLabel.Size = UDim2.new(1, 0, 0.5, 0)
         timerLabel.Position = UDim2.new(0, 3, 0.5, 0)
         timerLabel.BackgroundTransparency = 1
         timerLabel.TextScaled = true
+        timerLabel.Font = Enum.Font.GothamBlack
         timerLabel.TextColor3 = Color3.new(1, 1, 1)
         timerLabel.TextStrokeTransparency = 0
         timerLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
         timerLabel.Text = string.format("%.2f", c)
         timerLabel.Parent = frame
 
-        -- 📋 Acomodar jugadores hacia arriba
         local index = table.find(activeRagdolledPlayers, player) or #activeRagdolledPlayers
         local yOffset = (index - 1) * uiOffset
         frame.Position = UDim2.new(1, -220, 1, -60 - yOffset)
 
-        playerUI[player] = { 
-            screenGui = screenGui, 
-            frame = frame, 
-            timerLabel = timerLabel 
+        playerUI[player] = {
+            screenGui = screenGui,
+            frame = frame,
+            timerLabel = timerLabel
         }
     end
 
@@ -118,14 +116,11 @@ local function startRagdollCountdown(player, ragdoll)
     local _, label = createCountdownLabel(head)
 
     local endTime = tick() + c
-    local renderSteppedConnection
-    local soundPlaying = false
-    local soundObj
 
+    local renderSteppedConnection
     renderSteppedConnection = RunService.RenderStepped:Connect(function()
         if not ragdoll.Value then
             removeCountdownLabel(head)
-            if soundObj then soundObj:Destroy() end
             renderSteppedConnection:Disconnect()
             return
         end
@@ -133,21 +128,9 @@ local function startRagdollCountdown(player, ragdoll)
         local secondsLeft = endTime - tick()
         if secondsLeft < 0 then
             removeCountdownLabel(head)
-            if soundObj then soundObj:Destroy() end
             renderSteppedConnection:Disconnect()
         else
             label.Text = string.format("%.2f", secondsLeft)
-
-            -- 🔊 empieza sonido desde 6 segundos
-            if secondsLeft <= 6 and not soundPlaying then
-                soundObj = Instance.new("Sound")
-                soundObj.SoundId = SOUND_ID
-                soundObj.Looped = true
-                soundObj.Volume = 1
-                soundObj.Parent = head
-                soundObj:Play()
-                soundPlaying = true
-            end
         end
     end)
 
@@ -166,8 +149,8 @@ local function onRagdollChanged(player)
         if not head then return end
 
         if ragdoll.Value then
-            table.insert(activeRagdolledPlayers, player) -- primero añadimos
-            startRagdollCountdown(player, ragdoll)      -- luego iniciamos el conteo
+            table.insert(activeRagdolledPlayers, player)
+            startRagdollCountdown(player, ragdoll)
         else
             removeBottomRightUI(player)
             table.remove(activeRagdolledPlayers, table.find(activeRagdolledPlayers, player))
