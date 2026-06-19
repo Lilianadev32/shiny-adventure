@@ -6,8 +6,7 @@ local activeRagdolledPlayers = {}
 local uiOffset = 60
 local playerUI = {}
 
--- 🔊 ID del sonido (cámbialo si quieres otro)
-local SOUND_ID = "rbxassetid://12222005" -- beep ejemplo
+
 
 local function createCountdownLabel(head)
     local billboardGui = Instance.new("BillboardGui")
